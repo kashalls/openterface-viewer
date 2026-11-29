@@ -23,7 +23,7 @@ Use one tab per device. Each tab remembers its own capture device, and a new tab
 
 The browser does not expose USB serial numbers or which hub port a device sits on, so it cannot tell which serial port belongs to which capture device. With more than one unit granted, the viewer never connects a serial port on its own: choose it in the browser's port list (Windows shows the COM number, Linux the `tty` name) and move the mouse to check the pairing.
 
-Browsers without Web Serial (Firefox, Safari, mobile) still get a view-only session. The page must be served over HTTPS or from `localhost`.
+Browsers without Web Serial (Safari, mobile) still get a view-only session. Firefox can get keyboard and mouse control through the community [WebSerial for Firefox](https://addons.mozilla.org/firefox/addon/webserial-for-firefox/) add-on, which needs its companion app installed on the computer. On Firefox the viewer offers to set it up; declining keeps a view-only session, and the offer can be reopened from the setup page. The viewer has not been tested with the add-on yet. The page must be served over HTTPS or from `localhost`.
 
 In the viewer, keyboard input is sent only while the picture has focus. Press <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>F12</kbd> to hand focus back to the toolbar. In full screen the viewer requests the Keyboard Lock API so system shortcuts such as <kbd>Alt</kbd> + <kbd>Tab</kbd> and the Windows key reach the target; hold <kbd>Esc</kbd> to leave full screen.
 
@@ -55,6 +55,7 @@ In the viewer, keyboard input is sent only while the picture has focus. Press <k
 | Automatic device detection | 🟡 Partial | Previously granted devices reopen without prompts. Pairing serial ports with capture devices across several units needs a manual choice; see [More than one Openterface](#more-than-one-openterface). |
 | Pairing devices by USB hub topology | 🔜 Eventually | Needs system access a web page does not have, for example an optional native helper. |
 | Screensaver inhibition | 🟡 Partial | Uses the Screen Wake Lock API, which keeps the host awake while the tab is visible. |
+| Firefox | 🟡 Partial | View-only out of the box. Keyboard and mouse through the WebSerial for Firefox add-on, untested. |
 | Blocking host system shortcuts | 🟡 Partial | Keyboard Lock in full screen, Chromium only. |
 | Area screenshot | 🔜 Planned | |
 | Script tool (AutoHotkey-style scripts) | 🔜 Planned | |

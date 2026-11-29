@@ -43,6 +43,12 @@ function kindOf(cmd: number): LogKind {
   }
 }
 
+/** The Firefox WebSerial add-on may not report USB IDs, so a port without them could still be the controller. */
+function isCandidate(port: SerialPort) {
+  const info = port.getInfo()
+  return info.usbVendorId === undefined || !!controlChipFor(info)
+}
+
 export const useControl = defineSingleton(() => {
   const settings = useSettings()
   const port = shallowRef<SerialPort | null>(null)
@@ -291,7 +297,7 @@ export const useControl = defineSingleton(() => {
   async function grantedPorts() {
     if (!('serial' in navigator)) return []
     const ports = await navigator.serial.getPorts()
-    return ports.filter(p => controlChipFor(p.getInfo()))
+    return ports.filter(isCandidate)
   }
 
   /**
@@ -300,7 +306,7 @@ export const useControl = defineSingleton(() => {
    */
   async function autoConnect(preferred?: ControlChip | null) {
     const all = await grantedPorts()
-    const matching = preferred ? all.filter(p => controlChipFor(p.getInfo()) === preferred) : all
+    const matching = preferred ? all.filter(p => [preferred, null].includes(controlChipFor(p.getInfo()))) : all
     grantedCount.value = all.length
     if (matching.length !== 1) return false
     return connect(matching[0]!)
@@ -361,7 +367,7 @@ export const useControl = defineSingleton(() => {
     })
     navigator.serial.addEventListener('connect', async (event) => {
       const target = event.target as SerialPort
-      if (port.value || !settings.value.autoReconnect || !controlChipFor(target.getInfo())) return
+      if (port.value || !settings.value.autoReconnect || !isCandidate(target)) return
       const ports = await grantedPorts()
       grantedCount.value = ports.length
       if (target === lostPort || (ports.length === 1 && !lostPort)) void connect(target)

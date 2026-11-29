@@ -6,6 +6,7 @@ export function useSupport() {
   const secure = client && window.isSecureContext
   const keyboardLock = client && 'keyboard' in navigator && typeof (navigator as any).keyboard?.lock === 'function'
   const recorder = client && 'MediaRecorder' in window
+  const firefox = client && navigator.userAgent.includes('Firefox/')
   return {
     serial,
     hid,
@@ -13,6 +14,7 @@ export function useSupport() {
     secure,
     keyboardLock,
     recorder,
+    firefox,
     control: serial && secure,
     viewOnly: media && !serial,
   }

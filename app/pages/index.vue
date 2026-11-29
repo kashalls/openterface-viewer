@@ -23,7 +23,8 @@ onMounted(async () => {
   finally {
     detecting.value = false
   }
-  if (entry && settings.value.autoOpenViewer && complete.value && !auto.multiple.value) await navigateTo('/session')
+  const addonUndecided = support.firefox && !support.serial && !settings.value.serialAddonDeclined
+  if (entry && settings.value.autoOpenViewer && complete.value && !auto.multiple.value && !addonUndecided) await navigateTo('/session')
 })
 
 async function connectAll() {
@@ -76,6 +77,7 @@ const faq = [
         </div>
 
         <SupportNotice />
+        <FirefoxAddonPrompt />
 
         <UCard v-if="!complete" :ui="{ body: 'flex flex-col sm:flex-row sm:items-center gap-4' }">
           <div class="flex-1">

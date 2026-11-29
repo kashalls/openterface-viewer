@@ -11,6 +11,8 @@ export interface ViewerSettings {
   showAllCameras: boolean
   autoReconnect: boolean
   autoOpenViewer: boolean
+  /** Firefox users who chose view only over installing the WebSerial add-on. */
+  serialAddonDeclined: boolean
 }
 
 const defaults: ViewerSettings = {
@@ -23,6 +25,7 @@ const defaults: ViewerSettings = {
   showAllCameras: false,
   autoReconnect: true,
   autoOpenViewer: true,
+  serialAddonDeclined: false,
 }
 
 export const useSettings = createSharedComposable(() => useLocalStorage<ViewerSettings>('openterface-viewer:settings', defaults, {
