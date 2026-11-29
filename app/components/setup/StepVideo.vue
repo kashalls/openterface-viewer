@@ -1,11 +1,22 @@
 <script setup lang="ts">
+defineProps<{ step: number }>()
+
 const settings = useSettings()
+const selection = useSelection()
 const capture = useCapture()
 const support = useSupport()
 
 const preview = useTemplateRef<HTMLVideoElement>('preview')
 
-const cameraItems = computed(() => capture.cameras.value.map(d => ({ label: d.label || 'Unnamed camera', value: d.deviceId })))
+const cameraItems = computed(() => capture.cameras.value.map(d => ({
+  label: `${d.label || 'Unnamed camera'}${capture.busy.value.includes(d.deviceId) ? ' (open in another tab)' : ''}`,
+  value: d.deviceId,
+})))
+
+const camera = computed({
+  get: () => selection.value.videoDeviceId,
+  set: id => capture.selectCamera(id),
+})
 const audioItems = computed(() => capture.audioDevices.value.map(d => ({ label: d.label || 'Unnamed input', value: d.deviceId })))
 const resolutionItems = computed(() => capture.resolutions.value.map(r => ({ label: r.replace('x', ' × '), value: r })))
 const frameRateItems = [60, 50, 30, 25, 15].map(f => ({ label: `${f} fps`, value: f }))
@@ -21,7 +32,7 @@ watch([capture.stream, preview], ([stream, el]) => {
 
 watch(() => settings.value.showAllCameras, () => void capture.refreshDevices())
 
-watch(() => settings.value.videoDeviceId, () => {
+watch(() => selection.value.videoDeviceId, () => {
   if (capture.active.value) void capture.start()
 })
 
@@ -29,14 +40,14 @@ watch(() => [settings.value.resolution, settings.value.frameRate], () => {
   if (capture.active.value) void capture.applyFormat()
 })
 
-watch(() => [settings.value.audioEnabled, settings.value.audioDeviceId], () => {
+watch(() => [settings.value.audioEnabled, selection.value.audioDeviceId], () => {
   if (capture.active.value) void capture.start()
 })
 </script>
 
 <template>
   <SetupStep
-    :step="2"
+    :step="step"
     title="Show the screen"
     description="Grant camera access to the Openterface capture device."
     :done="capture.active.value"
@@ -62,7 +73,7 @@ watch(() => [settings.value.audioEnabled, settings.value.audioDeviceId], () => {
     <template v-if="capture.permission.value === 'granted'">
       <UFormField label="Capture device" :hint="settings.showAllCameras ? undefined : 'Openterface only'">
         <USelect
-          v-model="settings.videoDeviceId"
+          v-model="camera"
           :items="cameraItems"
           placeholder="Choose a capture device"
           class="w-full"
@@ -87,7 +98,7 @@ watch(() => [settings.value.audioEnabled, settings.value.audioDeviceId], () => {
 
       <USwitch v-model="settings.audioEnabled" label="Play target audio" size="sm" />
       <UFormField v-if="settings.audioEnabled" label="Audio input">
-        <USelect v-model="settings.audioDeviceId" :items="audioItems" placeholder="No audio input" class="w-full" />
+        <USelect v-model="selection.audioDeviceId" :items="audioItems" placeholder="No audio input" class="w-full" />
       </UFormField>
     </template>
 
@@ -106,7 +117,7 @@ watch(() => [settings.value.audioEnabled, settings.value.audioDeviceId], () => {
         icon="i-lucide-play"
         label="Start capture"
         :loading="capture.starting.value"
-        :disabled="!settings.videoDeviceId"
+        :disabled="!selection.videoDeviceId"
         @click="capture.start()"
       />
       <UButton

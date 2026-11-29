@@ -1,16 +1,15 @@
 <script setup lang="ts">
 import { useFullscreen, useWakeLock } from '@vueuse/core'
-import { productForChip } from '~/utils/devices'
 
 useSeoMeta({ title: 'Openterface Viewer · Session' })
 
 const settings = useSettings()
 const capture = useCapture()
 const control = useControl()
-const videoHid = useVideoHid()
 const keyboard = useKeyboard()
 const support = useSupport()
 const toast = useToast()
+const auto = useAutoDetect()
 
 const root = useTemplateRef<HTMLElement>('root')
 const surface = useTemplateRef<HTMLElement>('surface')
@@ -87,11 +86,7 @@ async function screenshot() {
 
 async function connectControl() {
   try {
-    await control.requestPort(settings.value.controlChip)
-    if (control.chip.value) {
-      settings.value.controlChip = control.chip.value
-      settings.value.product = productForChip(control.chip.value)?.id ?? settings.value.product
-    }
+    await control.requestPort(auto.product.value?.controlChip)
     surface.value?.focus()
   }
   catch (e) {
@@ -103,12 +98,8 @@ async function connectControl() {
 
 onMounted(async () => {
   if (wakeLock.isSupported.value) void wakeLock.request('screen').catch(() => {})
-  if (!capture.active.value && support.media) {
-    await capture.refreshDevices()
-    await capture.start()
-  }
-  if (support.control && !control.port.value && settings.value.autoReconnect) await control.reconnect(settings.value.controlChip)
-  if (support.hid && !videoHid.chip.value) void videoHid.reconnect()
+  auto.takeEntry()
+  await auto.detect()
   surface.value?.focus({ preventScroll: true })
 })
 

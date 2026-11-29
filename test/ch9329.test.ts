@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { FrameParser, Frames, buildFrame, mediaFrames, MEDIA_KEYS, parseInfo, parseParaConfig, toHex } from '../app/utils/ch9329'
 import { charToStroke } from '../app/utils/hid-keys'
+import { productForCameraLabel } from '../app/utils/devices'
 
 // Expected frames are the worked examples from the CH9329 serial protocol datasheet.
 describe('frames', () => {
@@ -61,5 +62,13 @@ describe('typing', () => {
     expect(charToStroke('?')).toEqual({ modifiers: 0x02, key: 0x38 })
     expect(charToStroke('\n')).toEqual({ modifiers: 0, key: 0x28 })
     expect(charToStroke('é')).toBeNull()
+  })
+})
+
+describe('product inference', () => {
+  test('capture chip labels', () => {
+    expect(productForCameraLabel('Openterface (345f:2132)')?.id).toBe('kvm-go')
+    expect(productForCameraLabel('USB3 Video (534d:2109)')?.id).toBe('mini-kvm')
+    expect(productForCameraLabel('Openterface (345f:2109)')).toBeUndefined()
   })
 })

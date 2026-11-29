@@ -11,11 +11,17 @@ Control an [Openterface](https://openterface.com) Mini-KVM or KVM-Go from a brow
 ## Using it
 
 1. Open the viewer in a Chromium-based desktop browser (Chrome, Edge, Opera, Brave, Arc).
-2. **Pick your device**: Mini-KVM or KVM-Go. This narrows the browser's device pickers.
-3. **Show the screen**: allow camera access and pick the Openterface capture device, resolution and frame rate.
-4. **Connect keyboard & mouse**: choose the serial port. The viewer detects the controller chip and its baud rate.
-5. Optionally **Enable extras** (WebHID) to read the target's real resolution and HDMI status and, on the Mini-KVM, drive the USB host / target switch.
-6. **Open viewer**, click the picture and start typing.
+2. Plug in both USB cables and press **Connect**. Choose the Openterface in the serial port list, then allow camera access. The viewer works out whether it is a Mini-KVM or KVM-Go, picks the capture device and its audio input, and detects the controller's baud rate.
+3. Optionally **Enable extras** (WebHID) to read the target's real resolution and HDMI status and, on the Mini-KVM, drive the USB host / target switch.
+4. **Open viewer**, click the picture and start typing.
+
+On later visits the viewer reopens everything the browser already granted and goes straight to the viewer. Unplugging and re-plugging a cable reconnects it on its own. Both can be turned off in the viewer's settings.
+
+### More than one Openterface
+
+Use one tab per device. Each tab remembers its own capture device, and a new tab skips cameras that another tab is already showing.
+
+The browser does not expose USB serial numbers or which hub port a device sits on, so it cannot tell which serial port belongs to which capture device. With more than one unit granted, the viewer never connects a serial port on its own: choose it in the browser's port list (Windows shows the COM number, Linux the `tty` name) and move the mouse to check the pairing.
 
 Browsers without Web Serial (Firefox, Safari, mobile) still get a view-only session. The page must be served over HTTPS or from `localhost`.
 
@@ -45,7 +51,9 @@ In the viewer, keyboard input is sent only while the picture has focus. Press <k
 | Screen recording | ✅ Supported | MP4 where the browser can encode it, otherwise WebM. |
 | Serial console with message filters and raw frame sender | ✅ Supported | Log export replaces the desktop app's log-to-file option. |
 | Controller restart and factory reset | ✅ Supported | Behind a confirmation dialog. |
-| Hot-plug handling | 🟡 Partial | Unplugging is detected; reconnecting reuses previously granted devices on the next visit or from setup. |
+| Hot-plug handling | ✅ Supported | Re-plugged devices reconnect on their own. With several identical units, only the serial port this tab lost is reclaimed. |
+| Automatic device detection | 🟡 Partial | Previously granted devices reopen without prompts. Pairing serial ports with capture devices across several units needs a manual choice; see [More than one Openterface](#more-than-one-openterface). |
+| Pairing devices by USB hub topology | 🔜 Eventually | Needs system access a web page does not have, for example an optional native helper. |
 | Screensaver inhibition | 🟡 Partial | Uses the Screen Wake Lock API, which keeps the host awake while the tab is visible. |
 | Blocking host system shortcuts | 🟡 Partial | Keyboard Lock in full screen, Chromium only. |
 | Area screenshot | 🔜 Planned | |

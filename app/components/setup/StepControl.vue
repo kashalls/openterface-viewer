@@ -1,21 +1,17 @@
 <script setup lang="ts">
-import { PRODUCTS, productForChip } from '~/utils/devices'
+defineProps<{ step: number }>()
 
-const settings = useSettings()
 const control = useControl()
 const videoHid = useVideoHid()
 const support = useSupport()
 const toast = useToast()
+const auto = useAutoDetect()
 
-const product = computed(() => PRODUCTS.find(p => p.id === settings.value.product) ?? productForChip(control.chip.value))
+const product = auto.product
 
 async function connect() {
   try {
-    await control.requestPort(settings.value.controlChip)
-    if (control.chip.value) {
-      settings.value.controlChip = control.chip.value
-      settings.value.product = productForChip(control.chip.value)?.id ?? settings.value.product
-    }
+    await control.requestPort(product.value?.controlChip)
   }
   catch (e) {
     // Closing the picker without choosing is not an error worth reporting.
@@ -51,7 +47,7 @@ const statusColor = computed(() => ({
 
 <template>
   <SetupStep
-    :step="3"
+    :step="step"
     title="Connect keyboard & mouse"
     description="Open the serial link to the HID controller inside the Openterface."
     :done="control.connected.value"
@@ -104,7 +100,7 @@ const statusColor = computed(() => ({
       <UButton
         v-if="!control.port.value"
         icon="i-lucide-usb"
-        :label="product ? `Connect ${product.name}` : 'Connect'"
+        :label="product ? `Connect ${product.name}` : 'Choose serial port'"
         :loading="control.status.value === 'connecting'"
         :disabled="!support.control"
         @click="connect"

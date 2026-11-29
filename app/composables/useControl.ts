@@ -44,6 +44,7 @@ function kindOf(cmd: number): LogKind {
 }
 
 export const useControl = defineSingleton(() => {
+  const settings = useSettings()
   const port = shallowRef<SerialPort | null>(null)
   const status = ref<ControlStatus>('idle')
   const chip = ref<ControlChip | null>(null)
@@ -53,6 +54,9 @@ export const useControl = defineSingleton(() => {
   const usbToTarget = ref<boolean | null>(null)
   const lastError = ref<string | null>(null)
   const stats = ref({ tx: 0, rx: 0, errors: 0 })
+  const grantedCount = ref(0)
+  /** The port this tab lost to an unplug; only that one is reclaimed automatically when it returns. */
+  let lostPort: SerialPort | null = null
 
   const log = shallowRef<LogEntry[]>([])
   const logEnabled = ref(false)
@@ -218,6 +222,7 @@ export const useControl = defineSingleton(() => {
   async function connect(target: SerialPort) {
     if (status.value === 'connecting') return
     await disconnect()
+    lostPort = null
     status.value = 'connecting'
     lastError.value = null
     chip.value = controlChipFor(target.getInfo()) ?? 'CH9329'
@@ -279,6 +284,7 @@ export const useControl = defineSingleton(() => {
       ? [SERIAL_IDS[preferred]]
       : Object.values(SERIAL_IDS)
     const target = await navigator.serial.requestPort({ filters })
+    grantedCount.value = (await grantedPorts()).length
     return connect(target)
   }
 
@@ -288,11 +294,16 @@ export const useControl = defineSingleton(() => {
     return ports.filter(p => controlChipFor(p.getInfo()))
   }
 
-  async function reconnect(preferred?: ControlChip | null) {
-    const ports = await grantedPorts()
-    const target = ports.find(p => controlChipFor(p.getInfo()) === preferred) ?? ports[0]
-    if (!target) return false
-    return connect(target)
+  /**
+   * Web Serial exposes only VID:PID, so two identical units cannot be told apart. Connect on
+   * its own only when the choice is unambiguous; otherwise the user picks in the browser's chooser.
+   */
+  async function autoConnect(preferred?: ControlChip | null) {
+    const all = await grantedPorts()
+    const matching = preferred ? all.filter(p => controlChipFor(p.getInfo()) === preferred) : all
+    grantedCount.value = all.length
+    if (matching.length !== 1) return false
+    return connect(matching[0]!)
   }
 
   async function forget() {
@@ -340,12 +351,20 @@ export const useControl = defineSingleton(() => {
   if (import.meta.client && 'serial' in navigator) {
     navigator.serial.addEventListener('disconnect', (event) => {
       if (event.target === port.value) {
+        lostPort = port.value
         void closePort().then(() => {
           status.value = 'idle'
           info.value = null
-          lastError.value = 'The control cable was unplugged.'
+          lastError.value = 'The control cable was unplugged. It will reconnect when it comes back.'
         })
       }
+    })
+    navigator.serial.addEventListener('connect', async (event) => {
+      const target = event.target as SerialPort
+      if (port.value || !settings.value.autoReconnect || !controlChipFor(target.getInfo())) return
+      const ports = await grantedPorts()
+      grantedCount.value = ports.length
+      if (target === lostPort || (ports.length === 1 && !lostPort)) void connect(target)
     })
   }
 
@@ -369,8 +388,9 @@ export const useControl = defineSingleton(() => {
     connect,
     disconnect,
     requestPort,
-    reconnect,
+    autoConnect,
     grantedPorts,
+    grantedCount,
     forget,
     releaseAll,
     setUsbTarget,

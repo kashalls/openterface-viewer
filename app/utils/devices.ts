@@ -64,6 +64,19 @@ export function productForChip(chip: ControlChip | null): ProductProfile | undef
   return PRODUCTS.find(p => p.controlChip === chip)
 }
 
+/** MS2109S ships in both products, so it identifies nothing. */
+export function productForVideoChip(chip: VideoChip | null): ProductProfile | undefined {
+  if (chip === 'MS2130S') return PRODUCTS.find(p => p.id === 'kvm-go')
+  if (chip === 'MS2109') return PRODUCTS.find(p => p.id === 'mini-kvm')
+  return undefined
+}
+
+export function productForCameraLabel(label: string): ProductProfile | undefined {
+  if (/345f:2132|ms2130/i.test(label)) return productForVideoChip('MS2130S')
+  if (/534d:2109/i.test(label)) return productForVideoChip('MS2109')
+  return undefined
+}
+
 const CAMERA_LABEL = /openterface|534d:2109|345f:2109|345f:2132|ms2109|ms2130/i
 
 export function isOpenterfaceMedia(device: MediaDeviceInfo): boolean {

@@ -31,8 +31,11 @@ function describeMediaError(error: unknown): string {
   return String(error)
 }
 
+const LOCK_PREFIX = 'openterface-viewer:camera:'
+
 export const useCapture = defineSingleton(() => {
   const settings = useSettings()
+  const selection = useSelection()
 
   const stream = shallowRef<MediaStream | null>(null)
   const videoDevices = ref<MediaDeviceInfo[]>([])
@@ -44,6 +47,10 @@ export const useCapture = defineSingleton(() => {
   const maxResolution = ref<{ width: number, height: number } | null>(null)
   const recorder = shallowRef<MediaRecorder | null>(null)
   const recordingSince = ref<number | null>(null)
+  /** Cameras another tab is showing. */
+  const busy = ref<string[]>([])
+  /** Set while the user wants the picture, so a re-plugged camera restarts on its own. */
+  let wanted = false
 
   const active = computed(() => !!stream.value?.getVideoTracks().some(t => t.readyState === 'live'))
   const hasAudio = computed(() => !!stream.value?.getAudioTracks().length)
@@ -61,16 +68,72 @@ export const useCapture = defineSingleton(() => {
     })
   })
 
+  const selected = computed(() => videoDevices.value.find(d => d.deviceId === selection.value.videoDeviceId) ?? null)
+
+  // Web Locks are visible to every tab of this origin, which makes them a cheap claim registry.
+  let heldId = ''
+  let releaseClaim: (() => void) | null = null
+  const channel = import.meta.client && 'BroadcastChannel' in window ? new BroadcastChannel('openterface-viewer') : null
+
+  function unclaim() {
+    releaseClaim?.()
+    releaseClaim = null
+    heldId = ''
+    channel?.postMessage('claims')
+  }
+
+  function claim(id: string) {
+    if (!('locks' in navigator) || heldId === id) return
+    unclaim()
+    void navigator.locks.request(LOCK_PREFIX + id, { ifAvailable: true }, (lock) => {
+      if (!lock) return
+      heldId = id
+      channel?.postMessage('claims')
+      return new Promise<void>((resolve) => { releaseClaim = resolve })
+    })
+  }
+
+  async function refreshBusy() {
+    if (!('locks' in navigator)) return
+    const { held = [] } = await navigator.locks.query()
+    busy.value = held
+      .map(l => l.name ?? '')
+      .filter(n => n.startsWith(LOCK_PREFIX) && n !== LOCK_PREFIX + heldId)
+      .map(n => n.slice(LOCK_PREFIX.length))
+  }
+
+  /** The camera's own microphone shares its groupId; the label is a fallback for browsers that do not group. */
+  function audioFor(video: MediaDeviceInfo | null) {
+    if (!video) return ''
+    const grouped = video.groupId && audioDevices.value.find(d => d.groupId === video.groupId)
+    if (grouped) return grouped.deviceId
+    const labelled = audioDevices.value.filter(isOpenterfaceMedia)
+    return labelled.length === 1 ? labelled[0]!.deviceId : ''
+  }
+
   async function refreshDevices() {
     const all = await navigator.mediaDevices.enumerateDevices()
     videoDevices.value = all.filter(d => d.kind === 'videoinput' && d.deviceId)
     audioDevices.value = all.filter(d => d.kind === 'audioinput' && d.deviceId)
     if (videoDevices.value.some(d => d.label)) permission.value = 'granted'
+    await refreshBusy()
 
-    const known = cameras.value.find(d => d.deviceId === settings.value.videoDeviceId)
-    if (!known) settings.value.videoDeviceId = cameras.value[0]?.deviceId ?? ''
-    const knownAudio = audioDevices.value.find(d => d.deviceId === settings.value.audioDeviceId)
-    if (!knownAudio) settings.value.audioDeviceId = audioDevices.value.find(isOpenterfaceMedia)?.deviceId ?? ''
+    // While waiting for an unplugged camera to return, keep its id rather than switching to another unit.
+    if (!active.value && !wanted && !cameras.value.some(d => d.deviceId === selection.value.videoDeviceId)) {
+      const free = cameras.value.filter(d => !busy.value.includes(d.deviceId))
+      const pick = free.find(d => d.deviceId === settings.value.lastVideoDeviceId) ?? free[0]
+      selection.value.videoDeviceId = pick?.deviceId ?? ''
+    }
+    if (!audioDevices.value.some(d => d.deviceId === selection.value.audioDeviceId)) {
+      selection.value.audioDeviceId = audioFor(selected.value)
+    }
+
+    if (wanted && !active.value && !starting.value && selected.value) void start()
+  }
+
+  function selectCamera(id: string) {
+    selection.value.videoDeviceId = id
+    selection.value.audioDeviceId = audioFor(selected.value)
   }
 
   /** Device labels stay hidden until the page has been granted camera access once. */
@@ -93,7 +156,7 @@ export const useCapture = defineSingleton(() => {
   function videoConstraints(): MediaTrackConstraints {
     const [width, height] = settings.value.resolution.split('x').map(Number)
     return {
-      deviceId: settings.value.videoDeviceId ? { exact: settings.value.videoDeviceId } : undefined,
+      deviceId: selection.value.videoDeviceId ? { exact: selection.value.videoDeviceId } : undefined,
       width: { ideal: width },
       height: { ideal: height },
       frameRate: { ideal: settings.value.frameRate },
@@ -104,15 +167,15 @@ export const useCapture = defineSingleton(() => {
     if (starting.value) return false
     starting.value = true
     error.value = null
-    stop()
+    stop(true)
     try {
       const video = await navigator.mediaDevices.getUserMedia({ video: videoConstraints() })
       const next = new MediaStream(video.getVideoTracks())
-      if (settings.value.audioEnabled && settings.value.audioDeviceId) {
+      if (settings.value.audioEnabled && selection.value.audioDeviceId) {
         try {
           const audio = await navigator.mediaDevices.getUserMedia({
             audio: {
-              deviceId: { exact: settings.value.audioDeviceId },
+              deviceId: { exact: selection.value.audioDeviceId },
               echoCancellation: false,
               noiseSuppression: false,
               autoGainControl: false,
@@ -127,17 +190,23 @@ export const useCapture = defineSingleton(() => {
       const track = next.getVideoTracks()[0]!
       track.addEventListener('ended', () => {
         if (stream.value === next) {
-          error.value = 'The capture device stopped. It may have been unplugged.'
-          stop()
+          error.value = 'The capture device stopped. It may have been unplugged. It will restart when it comes back.'
+          stop(true)
         }
       })
       stream.value = next
+      wanted = true
       readTrack(track)
       permission.value = 'granted'
+      const id = track.getSettings().deviceId ?? selection.value.videoDeviceId
+      selection.value.videoDeviceId = id
+      settings.value.lastVideoDeviceId = id
+      claim(id)
       await refreshDevices()
       return true
     }
     catch (e) {
+      wanted = false
       error.value = describeMediaError(e)
       return false
     }
@@ -167,11 +236,13 @@ export const useCapture = defineSingleton(() => {
     }
   }
 
-  function stop() {
+  function stop(keepWanted = false) {
+    wanted = keepWanted
     stopRecording()
     stream.value?.getTracks().forEach(t => t.stop())
     stream.value = null
     trackSettings.value = null
+    if (!keepWanted) unclaim()
   }
 
   async function screenshot(video: HTMLVideoElement) {
@@ -208,6 +279,7 @@ export const useCapture = defineSingleton(() => {
 
   if (import.meta.client && navigator.mediaDevices) {
     navigator.mediaDevices.addEventListener('devicechange', () => void refreshDevices())
+    channel?.addEventListener('message', () => void refreshBusy())
   }
 
   return {
@@ -218,6 +290,9 @@ export const useCapture = defineSingleton(() => {
     error,
     permission,
     cameras,
+    selected,
+    busy,
+    selectCamera,
     videoDevices,
     audioDevices,
     resolutions,

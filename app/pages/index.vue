@@ -4,20 +4,40 @@ useSeoMeta({ title: 'Openterface Viewer · Set up' })
 const settings = useSettings()
 const capture = useCapture()
 const control = useControl()
-const videoHid = useVideoHid()
+const auto = useAutoDetect()
 const support = useSupport()
 const config = useRuntimeConfig()
+const toast = useToast()
 
-onMounted(async () => {
-  if (support.media) {
-    await capture.refreshDevices()
-    if (capture.permission.value === 'granted' && settings.value.videoDeviceId && !capture.active.value) void capture.start()
-  }
-  if (support.control && settings.value.autoReconnect && !control.port.value) void control.reconnect(settings.value.controlChip)
-  if (support.hid && !videoHid.chip.value) void videoHid.reconnect()
-})
+const detecting = ref(true)
+const connecting = ref(false)
 
 const ready = computed(() => capture.active.value)
+const complete = computed(() => ready.value && (control.connected.value || !support.control))
+
+onMounted(async () => {
+  const entry = auto.takeEntry()
+  try {
+    await auto.detect()
+  }
+  finally {
+    detecting.value = false
+  }
+  if (entry && settings.value.autoOpenViewer && complete.value && !auto.multiple.value) await navigateTo('/session')
+})
+
+async function connectAll() {
+  connecting.value = true
+  try {
+    await auto.connectAll()
+  }
+  catch (e) {
+    toast.add({ title: 'Could not open the serial port', description: e instanceof Error ? e.message : String(e), color: 'error' })
+  }
+  finally {
+    connecting.value = false
+  }
+}
 
 const faq = [
   {
@@ -50,17 +70,50 @@ const faq = [
             Control your Openterface from the browser
           </h1>
           <p class="mt-3 text-muted text-pretty">
-            Three steps and you are in. Nothing to install: video, keyboard and mouse go straight between
+            Plug it in and press Connect. Nothing to install: video, keyboard and mouse go straight between
             this tab and the USB device.
           </p>
         </div>
 
         <SupportNotice />
 
-        <div class="grid gap-4 lg:grid-cols-3">
-          <SetupStepDevice />
-          <SetupStepVideo />
-          <SetupStepControl />
+        <UCard v-if="!complete" :ui="{ body: 'flex flex-col sm:flex-row sm:items-center gap-4' }">
+          <div class="flex-1">
+            <h2 class="font-semibold text-highlighted">
+              <template v-if="detecting">Looking for your Openterface…</template>
+              <template v-else-if="auto.product.value">{{ auto.product.value.name }} found</template>
+              <template v-else>Plug in your Openterface</template>
+            </h2>
+            <p v-if="support.control" class="text-sm text-muted text-pretty">
+              Connect both USB cables, then press Connect. Choose the Openterface in the serial port list, then allow
+              camera access. Next time it reconnects on its own.
+            </p>
+            <p v-else class="text-sm text-muted text-pretty">
+              Connect the Openterface, then press Connect and allow camera access.
+            </p>
+          </div>
+          <UButton
+            size="xl"
+            icon="i-lucide-plug-zap"
+            label="Connect"
+            :loading="connecting || detecting"
+            :disabled="!support.media && !support.control"
+            @click="connectAll"
+          />
+        </UCard>
+
+        <UAlert
+          v-if="auto.multiple.value"
+          color="info"
+          variant="subtle"
+          icon="i-lucide-layers"
+          title="More than one Openterface"
+          description="Use one tab per device: pick its screen below, then choose its serial port. The browser cannot tell identical units apart, so the port list may show only COM or tty names. Moving the mouse is the quickest way to check the pairing."
+        />
+
+        <div class="grid gap-4 lg:grid-cols-2">
+          <SetupStepVideo :step="1" />
+          <SetupStepControl :step="2" />
         </div>
 
         <div class="flex flex-col sm:flex-row items-start sm:items-center gap-3">
@@ -72,7 +125,7 @@ const faq = [
             :disabled="!ready"
           />
           <p class="text-sm text-muted">
-            <template v-if="!ready">Start the capture in step 2 to continue.</template>
+            <template v-if="!ready">Start the capture in step 1 to continue.</template>
             <template v-else-if="!control.port.value && support.control">Keyboard and mouse can also be connected later from the viewer.</template>
             <template v-else>Everything is ready.</template>
           </p>

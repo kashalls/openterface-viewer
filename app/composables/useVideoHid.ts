@@ -40,11 +40,19 @@ export const useVideoHid = defineSingleton(() => {
     return device ? attach(device) : false
   }
 
-  async function reconnect() {
-    if (!('hid' in navigator)) return false
+  async function granted(preferred?: VideoChip[]) {
     const devices = await navigator.hid.getDevices()
-    const device = devices.find(d => videoChipFor(d.vendorId, d.productId))
-    return device ? attach(device) : false
+    return devices.filter((d) => {
+      const kind = videoChipFor(d.vendorId, d.productId)
+      return kind && (!preferred?.length || preferred.includes(kind))
+    })
+  }
+
+  /** Like serial ports, granted HID devices carry no serial number; attach only when there is one candidate. */
+  async function autoConnect(preferred?: VideoChip[]) {
+    if (!('hid' in navigator) || chip.value) return false
+    const devices = await granted(preferred)
+    return devices.length === 1 ? attach(devices[0]!) : false
   }
 
   async function detach() {
@@ -90,7 +98,11 @@ export const useVideoHid = defineSingleton(() => {
     navigator.hid.addEventListener('disconnect', (event) => {
       if (event.device === chip.value?.device) void detach()
     })
+    navigator.hid.addEventListener('connect', async (event) => {
+      if (chip.value || !videoChipFor(event.device.vendorId, event.device.productId)) return
+      if ((await granted()).length === 1) void attach(event.device)
+    })
   }
 
-  return { chip, input, usbToTarget, firmware, error, request, reconnect, detach, forget, setUsbTarget }
+  return { chip, input, usbToTarget, firmware, error, request, autoConnect, detach, forget, setUsbTarget }
 })

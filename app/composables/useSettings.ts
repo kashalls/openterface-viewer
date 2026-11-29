@@ -1,11 +1,8 @@
 import { createSharedComposable, useLocalStorage } from '@vueuse/core'
-import type { ControlChip } from '~/utils/devices'
 
 export interface ViewerSettings {
-  product: 'mini-kvm' | 'kvm-go' | null
-  controlChip: ControlChip | null
-  videoDeviceId: string
-  audioDeviceId: string
+  /** Default camera for a fresh tab; each tab tracks its own choice in useSelection. */
+  lastVideoDeviceId: string
   audioEnabled: boolean
   resolution: string
   frameRate: number
@@ -13,13 +10,11 @@ export interface ViewerSettings {
   pasteDelay: number
   showAllCameras: boolean
   autoReconnect: boolean
+  autoOpenViewer: boolean
 }
 
 const defaults: ViewerSettings = {
-  product: null,
-  controlChip: null,
-  videoDeviceId: '',
-  audioDeviceId: '',
+  lastVideoDeviceId: '',
   audioEnabled: true,
   resolution: '1920x1080',
   frameRate: 30,
@@ -27,6 +22,7 @@ const defaults: ViewerSettings = {
   pasteDelay: 15,
   showAllCameras: false,
   autoReconnect: true,
+  autoOpenViewer: true,
 }
 
 export const useSettings = createSharedComposable(() => useLocalStorage<ViewerSettings>('openterface-viewer:settings', defaults, {

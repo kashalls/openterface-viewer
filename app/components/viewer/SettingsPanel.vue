@@ -65,6 +65,7 @@ async function runConfirmed() {
         </UFormField>
 
         <USwitch v-model="settings.autoReconnect" label="Reconnect to known devices automatically" />
+        <USwitch v-model="settings.autoOpenViewer" label="Skip setup when everything connects on its own" />
 
         <section aria-labelledby="device-info-title">
           <h3 id="device-info-title" class="mb-2 font-semibold text-highlighted">Device</h3>
