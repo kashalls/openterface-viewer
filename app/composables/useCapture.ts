@@ -55,9 +55,11 @@ export const useCapture = defineSingleton(() => {
   const active = computed(() => !!stream.value?.getVideoTracks().some(t => t.readyState === 'live'))
   const hasAudio = computed(() => !!stream.value?.getAudioTracks().length)
 
-  const cameras = computed(() => settings.value.showAllCameras
+  /** Falls back to every camera when none is recognised, so an unexpected label never leaves the list empty. */
+  const recognised = computed(() => videoDevices.value.filter(isOpenterfaceMedia))
+  const cameras = computed(() => settings.value.showAllCameras || !recognised.value.length
     ? videoDevices.value
-    : videoDevices.value.filter(isOpenterfaceMedia))
+    : recognised.value)
 
   const resolutions = computed(() => {
     const max = maxResolution.value
@@ -290,6 +292,7 @@ export const useCapture = defineSingleton(() => {
     error,
     permission,
     cameras,
+    recognised,
     selected,
     busy,
     selectCamera,

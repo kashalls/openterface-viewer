@@ -77,7 +77,8 @@ export function productForCameraLabel(label: string): ProductProfile | undefined
   return undefined
 }
 
-const CAMERA_LABEL = /openterface|534d:2109|345f:2109|345f:2132|ms2109|ms2130/i
+// Chrome on Windows appends "(vid:pid)" to labels; Firefox shows only the MacroSilicon product string.
+const CAMERA_LABEL = /openterface|534d:2109|345f:2109|345f:2132|ms2109|ms2130|^usb[23]? (video|digital audio)\b/i
 
 export function isOpenterfaceMedia(device: MediaDeviceInfo): boolean {
   return CAMERA_LABEL.test(device.label)

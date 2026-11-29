@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
-import { FrameParser, Frames, buildFrame, mediaFrames, MEDIA_KEYS, parseInfo, parseParaConfig, toHex } from '../app/utils/ch9329'
+import { FrameParser, Frames, buildFrame, mediaFrames, MEDIA_KEYS, parseHex, parseInfo, parseParaConfig, toHex } from '../app/utils/ch9329'
 import { charToStroke } from '../app/utils/hid-keys'
-import { productForCameraLabel } from '../app/utils/devices'
+import { isOpenterfaceMedia, productForCameraLabel } from '../app/utils/devices'
 
 // Expected frames are the worked examples from the CH9329 serial protocol datasheet.
 describe('frames', () => {
@@ -70,5 +70,26 @@ describe('product inference', () => {
     expect(productForCameraLabel('Openterface (345f:2132)')?.id).toBe('kvm-go')
     expect(productForCameraLabel('USB3 Video (534d:2109)')?.id).toBe('mini-kvm')
     expect(productForCameraLabel('Openterface (345f:2109)')).toBeUndefined()
+  })
+})
+
+describe('capture device labels', () => {
+  const media = (label: string) => isOpenterfaceMedia({ label } as MediaDeviceInfo)
+  test('Chrome and Firefox spellings', () => {
+    expect(media('USB2 Video (345f:2132)')).toBe(true)
+    expect(media('USB2 Video')).toBe(true)
+    expect(media('USB2 Digital Audio')).toBe(true)
+    expect(media('Integrated Webcam')).toBe(false)
+    expect(media('Logitech USB Video Camera')).toBe(false)
+  })
+})
+
+describe('Openterface_KM GET_INFO', () => {
+  test('board ID in the version byte (reply captured from a KVM-Go on v0.0.6-beta.1)', () => {
+    const packets = new FrameParser().push(parseHex('57 AB 00 81 08 01 00 00 06 00 00 00 00 92')!)
+    expect(packets).toHaveLength(1)
+    const info = parseInfo(packets[0]!.data)
+    expect(info?.version).toBe('KVM-Go firmware')
+    expect(info?.targetConnected).toBe(false)
   })
 })

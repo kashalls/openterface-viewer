@@ -34,7 +34,7 @@ const statusLabel = computed(() => ({
   idle: 'Not connected',
   connecting: 'Connecting…',
   connected: 'Connected',
-  unresponsive: 'No response',
+  unresponsive: 'Connected, no status',
 })[control.status.value])
 
 const statusColor = computed(() => ({

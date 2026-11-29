@@ -71,7 +71,7 @@ watch(() => [settings.value.audioEnabled, selection.value.audioDeviceId], () => 
     </div>
 
     <template v-if="capture.permission.value === 'granted'">
-      <UFormField label="Capture device" :hint="settings.showAllCameras ? undefined : 'Openterface only'">
+      <UFormField label="Capture device" :hint="settings.showAllCameras || !capture.recognised.value.length ? undefined : 'Openterface only'">
         <USelect
           v-model="camera"
           :items="cameraItems"
@@ -80,9 +80,12 @@ watch(() => [settings.value.audioEnabled, selection.value.audioDeviceId], () => 
         />
       </UFormField>
       <p v-if="!cameraItems.length" class="text-sm text-warning">
-        No Openterface camera detected. Check the USB cable, or list every camera to pick it by hand.
+        No camera detected. Check the USB cable.
       </p>
-      <USwitch v-model="settings.showAllCameras" label="List every camera" size="sm" />
+      <p v-else-if="!capture.recognised.value.length" class="text-sm text-muted">
+        No camera was recognised as an Openterface, so every camera is listed. Pick the Openterface by hand.
+      </p>
+      <USwitch v-if="capture.recognised.value.length" v-model="settings.showAllCameras" label="List every camera" size="sm" />
 
       <div class="grid grid-cols-2 gap-3">
         <UFormField label="Resolution">

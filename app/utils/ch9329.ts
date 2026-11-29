@@ -133,12 +133,15 @@ export interface ChipInfo {
   scrollLock: boolean
 }
 
+/** Openterface_KM firmware (CH32V208) reports a board ID in the version byte instead of a CH9329 version. */
+const KM_BOARDS: Record<number, string> = { 1: 'KVM-Go firmware', 2: 'Mini-KVM firmware', 3: 'KeyMod firmware' }
+
 export function parseInfo(data: Uint8Array): ChipInfo | null {
   if (data.length < 3) return null
   const v = data[0]!
   const leds = data[2]!
   return {
-    version: v >= 0x30 ? `V${(v >> 4) - 2}.${v & 0x0F}` : `0x${v.toString(16)}`,
+    version: v >= 0x30 ? `V${(v >> 4) - 2}.${v & 0x0F}` : KM_BOARDS[v] ?? `0x${v.toString(16)}`,
     targetConnected: data[1] === 0x01,
     numLock: Boolean(leds & 0x01),
     capsLock: Boolean(leds & 0x02),

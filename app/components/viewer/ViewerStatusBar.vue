@@ -61,7 +61,7 @@ const captureLabel = computed(() => {
         />
       </template>
       <template v-else-if="control.status.value === 'unresponsive'">
-        <UBadge label="Controller not answering" color="warning" variant="subtle" size="sm" />
+        <UBadge label="No status from controller" color="warning" variant="subtle" size="sm" />
       </template>
       <template v-else>Keyboard and mouse not connected</template>
     </span>

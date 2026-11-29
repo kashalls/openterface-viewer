@@ -220,6 +220,12 @@ export const useControl = defineSingleton(() => {
 
   async function openAt(target: SerialPort, baud: number) {
     await target.open({ baudRate: baud, bufferSize: 4096 })
+    // Matches Openterface_QT: DTR restarts the switchable USB port and asserted RTS holds the chip in
+    // reset. The initial line state is up to the browser or polyfill, so set both explicitly.
+    try {
+      await target.setSignals({ dataTerminalReady: false, requestToSend: false })
+    }
+    catch {}
     port.value = target
     writer = target.writable!.getWriter()
     readLoop = startReading(target)
@@ -249,7 +255,7 @@ export const useControl = defineSingleton(() => {
       await openAt(target, candidates[0]!)
       baudRate.value = candidates[0]!
       status.value = 'unresponsive'
-      lastError.value = 'The controller did not answer. Check the USB cable and that the target side is plugged in.'
+      lastError.value = 'The controller is not answering status queries. Keyboard and mouse input is still sent and may work; lock key lights, target detection and the USB switch state are unavailable. Updating the controller firmware can fix this.'
       return true
     }
     catch (error) {
