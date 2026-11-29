@@ -1,71 +1,101 @@
 <script setup lang="ts">
-import { LazyModalCopyPasteMenu, LazyModalSettings, ModalUnsupportedBrowser } from '#components';
+useSeoMeta({ title: 'Openterface Viewer · Set up' })
 
-const overlay = useOverlay()
-const colorMode = useColorMode()
+const settings = useSettings()
+const capture = useCapture()
+const control = useControl()
+const videoHid = useVideoHid()
+const support = useSupport()
+const config = useRuntimeConfig()
 
-const camera = ref()
-const {
-    handleEvent: handleKeyboardEvent
-} = useViewerKeyboard()
-const {
-    mouse,
-    handleClick
-} = useViewerMouse(camera)
-
-
-const { supported, commitSha } = useBrowserSupport()
 onMounted(async () => {
-    window.addEventListener('keyup', (event) => handleKeyboardEvent(event, false))
-    window.addEventListener('keydown', (event) => handleKeyboardEvent(event, true))
+  if (support.media) {
+    await capture.refreshDevices()
+    if (capture.permission.value === 'granted' && settings.value.videoDeviceId && !capture.active.value) void capture.start()
+  }
+  if (support.control && settings.value.autoReconnect && !control.port.value) void control.reconnect(settings.value.controlChip)
+  if (support.hid && !videoHid.chip.value) void videoHid.reconnect()
 })
 
-const unsupportedBrowser = overlay.create(ModalUnsupportedBrowser)
-const settings = overlay.create(LazyModalSettings)
-const copyPasteMenu = overlay.create(LazyModalCopyPasteMenu)
+const ready = computed(() => capture.active.value)
+
+const faq = [
+  {
+    label: 'Nothing shows up in the serial port picker',
+    content: 'Use the USB cable marked "host" on the Openterface. On Windows the CH340 / CH9329 driver must be installed; on Linux your user needs access to /dev/ttyUSB* or /dev/ttyACM* (usually the dialout or uucp group). Close the official Openterface app, since only one program can open the port.',
+  },
+  {
+    label: 'The picture is black or says "No signal"',
+    content: 'Check the HDMI cable from the target into the Openterface and that the target is awake. Some laptops only output to an external display after you press a display-switch key (often Win + P).',
+  },
+  {
+    label: 'Keyboard works but the mouse lands in the wrong place',
+    content: 'Absolute mode maps the picture to the whole target screen. If the target scales or letterboxes its output, switch to relative mode from the viewer toolbar and click the picture to capture the pointer (press Esc to release).',
+  },
+  {
+    label: 'Which browsers are supported?',
+    content: 'Full control needs Web Serial, which Chromium-based desktop browsers (Chrome, Edge, Opera, Brave, Arc) provide. Other browsers can still show the picture in view-only mode.',
+  },
+]
 </script>
 
 <template>
-    <div>
-        <div
-            class="flex flex-row items-center justify-between space-y-2 py-2 sm:flex-row sm:items-center sm:space-y-0  md:h-12">
-            <div class="inline-flex flex-stretch-0 w-full gap-2 justify-start">
-                <h2 class="text-md font-semibold justify-center self-center">
-                    Openterface Viewer
-                </h2>
-                <UBadge variant="soft">X: {{ mouse.x }}, Y: {{ mouse.y }}</UBadge>
+  <div class="min-h-dvh flex flex-col">
+    <AppHeader />
 
-            </div>
-            <div class="flex flex-row w-full justify-center gap-1">
+    <UMain class="flex-1">
+      <UContainer class="py-8 sm:py-12 flex flex-col gap-8">
+        <div class="max-w-2xl">
+          <h1 class="text-3xl sm:text-4xl font-bold tracking-tight text-highlighted text-balance">
+            Control your Openterface from the browser
+          </h1>
+          <p class="mt-3 text-muted text-pretty">
+            Three steps and you are in. Nothing to install: video, keyboard and mouse go straight between
+            this tab and the USB device.
+          </p>
+        </div>
 
-            </div>
-            <div class="ml-auto flex w-full space-x-2 sm:justify-end">
-                <div class="space-x-2 flex">
-                    <UButton size="xs" variant="soft" color="primary" icon="i-radix-icons-exclamation-triangle"
-                        class="animate-pulse" v-if="!supported" @click="unsupportedBrowser.open()">Camera Only
-                    </UButton>
-                    <InputToggles />
-                </div>
-            </div>
+        <SupportNotice />
+
+        <div class="grid gap-4 lg:grid-cols-3">
+          <SetupStepDevice />
+          <SetupStepVideo />
+          <SetupStepControl />
         </div>
-        <div
-            class="flex h-full flex-col bg-primary-600/70 dark:bg-black shadow-2xl border-primary-700 hover:border-primary-950 dark:border-primary-900 hover:dark:border-primary-500 border">
-            <video ref="camera" class="flex-1" autoplay playsinline
-                :poster="`/artwork/welcome-${colorMode.value === 'light' ? 'light' : 'dark'}-spaced.svg`"
-                @click.left.prevent="handleClick" @click.middle.prevent="handleClick"
-                @click.right.prevent="handleClick" />
+
+        <div class="flex flex-col sm:flex-row items-start sm:items-center gap-3">
+          <UButton
+            to="/session"
+            size="xl"
+            icon="i-lucide-monitor-play"
+            :label="control.connected.value || !support.control ? 'Open viewer' : 'Open viewer (view only)'"
+            :disabled="!ready"
+          />
+          <p class="text-sm text-muted">
+            <template v-if="!ready">Start the capture in step 2 to continue.</template>
+            <template v-else-if="!control.port.value && support.control">Keyboard and mouse can also be connected later from the viewer.</template>
+            <template v-else>Everything is ready.</template>
+          </p>
         </div>
-        <div class="flex flex-row justify-between pt-2 pb-1 h-11">
-            <div class="flex flex-row gap-2 justify-start">
-                <LatchButtons />
-            </div>
-            <div class="justify-end gap-x-1">
-                <UButton icon="i-ph-gear-duotone" variant="ghost" label="Settings" @click="settings.open()" />
-                <UButton icon="i-ph-copy-simple-duotone" variant="ghost" @click="copyPasteMenu.open()" disabled />
-                <ColorMode />
-                <UButton icon="i-ph-github-logo-duotone" variant="ghost"
-                    to="https://github.com/kashalls/openterface-viewer" target="_blank" />
-            </div>
-        </div>
-    </div>
+
+        <section aria-labelledby="faq-title" class="max-w-3xl">
+          <h2 id="faq-title" class="text-lg font-semibold text-highlighted mb-2">Troubleshooting</h2>
+          <UAccordion :items="faq" type="multiple" />
+        </section>
+      </UContainer>
+    </UMain>
+
+    <UFooter>
+      <template #left>
+        <p class="text-sm text-muted">
+          A community project, supported by the Openterface developers but not an official TechxArtisan product.
+          <span class="whitespace-nowrap">Version {{ config.public.version }}</span>
+        </p>
+      </template>
+      <template #right>
+        <UButton to="https://openterface.com" target="_blank" label="openterface.com" color="neutral" variant="link" trailing-icon="i-lucide-arrow-up-right" />
+        <UButton to="https://github.com/TechxArtisanStudio/Openterface_QT" target="_blank" label="Official desktop app" color="neutral" variant="link" trailing-icon="i-lucide-arrow-up-right" />
+      </template>
+    </UFooter>
+  </div>
 </template>

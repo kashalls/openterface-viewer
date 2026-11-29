@@ -1,24 +1,60 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
 export default defineNuxtConfig({
-  devtools: { enabled: true },
-  compatibilityDate: "2024-07-11",
-  modules: [
-    "@nuxt/ui",
-    '@vueuse/nuxt',
-  ],
+  compatibilityDate: '2026-11-28',
 
-  css: ['@/assets/css/main.css'],
+  // Everything talks to local USB hardware through browser APIs, so there is nothing to render on a server.
+  ssr: false,
+
+  devtools: { enabled: true },
+
+  modules: ['@nuxt/ui', '@vueuse/nuxt'],
+
+  css: ['~/assets/css/main.css'],
+
+  app: {
+    head: {
+      htmlAttrs: { lang: 'en' },
+      title: 'Openterface Viewer',
+      meta: [
+        { name: 'description', content: 'Control an Openterface Mini-KVM or KVM-Go from your browser. No install required.' },
+        { name: 'color-scheme', content: 'light dark' },
+      ],
+      link: [{ rel: 'icon', href: '/favicon.ico' }],
+    },
+  },
 
   colorMode: {
+    preference: 'system',
     fallback: 'dark',
-    classSuffix: ''
+  },
+
+  icon: {
+    // A static deploy has no icon API route, so every icon ships in the client bundle.
+    provider: 'none',
+    clientBundle: {
+      scan: true,
+      icons: [
+        'lucide:arrow-down', 'lucide:arrow-left', 'lucide:arrow-right', 'lucide:arrow-up', 'lucide:check',
+        'lucide:chevron-down', 'lucide:chevron-left', 'lucide:chevron-right', 'lucide:chevron-up',
+        'lucide:chevrons-left', 'lucide:chevrons-right', 'lucide:circle-alert', 'lucide:circle-check',
+        'lucide:circle-x', 'lucide:copy', 'lucide:copy-check', 'lucide:ellipsis', 'lucide:info',
+        'lucide:loader-circle', 'lucide:minus', 'lucide:plus', 'lucide:search', 'lucide:triangle-alert',
+        'lucide:x', 'lucide:sun', 'lucide:moon', 'lucide:monitor',
+      ],
+    },
+  },
+
+  nitro: {
+    prerender: {
+      // "/" and "/index.html" both write index.html; prerendering both races and corrupts the file.
+      ignore: ['/index.html'],
+    },
   },
 
   runtimeConfig: {
     public: {
-      SERVER: Boolean(process.env["VIEWER_SERVER"]),
-      VERSION: process.env["VERSION"] ?? 'Dev',
-      REVISION: process.env["REVISION"]
-    }
-  }
+      version: process.env.VERSION ?? 'dev',
+      revision: process.env.REVISION ?? process.env.WORKERS_CI_COMMIT_SHA ?? '',
+    },
+  },
 })

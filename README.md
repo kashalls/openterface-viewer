@@ -1,62 +1,108 @@
-# openterface-viewer
+# Openterface Viewer
+
+Control an [Openterface](https://openterface.com) Mini-KVM or KVM-Go from a browser tab. Nothing to install: video, audio, keyboard and mouse go straight between the page and the USB device using the Web Serial, WebHID and Media Capture APIs.
+
+> [!NOTE]
+> Openterface Viewer is a community project. It is supported by the Openterface developers but is not an official TechxArtisan product. The official desktop app is [Openterface_QT](https://github.com/TechxArtisanStudio/Openterface_QT).
 
 > [!WARNING]
-> This software is experimental and **NOT FIT FOR PRODUCTION USE!**
+> This software is experimental. Expect rough edges between Openterface firmware versions.
 
-Openterface Viewer is a open source alternative to the open source [Openterface-QT](https://github.com/TechxArtisanStudio/Openterface_QT) that requires it to be installed to a machine. Openterface Viewer works in Chromium-based browers using the [WebUSB API](https://developer.mozilla.org/en-US/docs/Web/API/WebUSB_API) which is commonly used with Google products to restore devices that offer a serial connection over USB.
+## Using it
 
-This project is a WIP and may break between openterface versions.
+1. Open the viewer in a Chromium-based desktop browser (Chrome, Edge, Opera, Brave, Arc).
+2. **Pick your device**: Mini-KVM or KVM-Go. This narrows the browser's device pickers.
+3. **Show the screen**: allow camera access and pick the Openterface capture device, resolution and frame rate.
+4. **Connect keyboard & mouse**: choose the serial port. The viewer detects the controller chip and its baud rate.
+5. Optionally **Enable extras** (WebHID) to read the target's real resolution and HDMI status and, on the Mini-KVM, drive the USB host / target switch.
+6. **Open viewer**, click the picture and start typing.
 
-This project is a contestant in [Crowd Supply's USB KVM DIY Challenge 2024](https://www.crowdsupply.com/techxartisan/usb-kvm-diy-challenge-2024). Enter your project today!
+Browsers without Web Serial (Firefox, Safari, mobile) still get a view-only session. The page must be served over HTTPS or from `localhost`.
 
-TechXArtisan has provided me a beta device to build this with, but otherwise has no control over what is implemented here. I am not affiliated with TechXArtisan other than being a community dev hero.
+In the viewer, keyboard input is sent only while the picture has focus. Press <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>F12</kbd> to hand focus back to the toolbar. In full screen the viewer requests the Keyboard Lock API so system shortcuts such as <kbd>Alt</kbd> + <kbd>Tab</kbd> and the Windows key reach the target; hold <kbd>Esc</kbd> to leave full screen.
 
-## Setup
+## Feature parity with Openterface_QT
 
-In development, I use [bun.sh](https://bun.sh/) as my alternative npm installer. You can install this with [brew.sh](https://brew.sh/) or through their scripts. This will likely work with npm or other alternatives.
+| Feature | Status | Notes |
+| --- | --- | --- |
+| Video capture, resolution and frame rate selection | ✅ Supported | Choices are limited to what the capture device reports. |
+| Audio from the target | ✅ Supported | Muted by default; unmute from the toolbar. |
+| Keyboard (full HID usage table, up to 6 keys + modifiers) | ✅ Supported | Physical key codes are sent, so the target's layout decides the character. |
+| Mouse, absolute mode | ✅ Supported | Letterboxing and zoom are accounted for. |
+| Mouse, relative mode | ✅ Supported | Uses Pointer Lock; <kbd>Esc</kbd> releases. |
+| Paste text to the target | ✅ Supported | US layout only; characters without a US key are skipped and reported. |
+| Shortcut keys (Ctrl+Alt+Del, Win, TTY switching, F-keys, BIOS keys) | ✅ Supported | |
+| Latching modifiers for touch / on-screen use | ✅ Supported | |
+| Power, sleep, wake and media keys | ✅ Supported | ACPI and consumer reports per the CH9329 protocol. |
+| Caps / Num / Scroll Lock indicators | ✅ Supported | Read from the controller every second; click to toggle. |
+| Target USB connection status | ✅ Supported | |
+| USB port switch, KVM-Go (CH32V208) | ✅ Supported | Serial command `0x17`. |
+| USB port switch, Mini-KVM (MS2109) | ✅ Supported | Needs WebHID ("Enable extras"). |
+| Target input resolution, refresh rate and HDMI status | ✅ Supported | Needs WebHID. |
+| Capture chip firmware version | ✅ Supported | Needs WebHID. |
+| Zoom (fit, 150 %, 200 %, 300 %) | ✅ Supported | |
+| Full-screen screenshot | ✅ Supported | Saved as PNG through a download. |
+| Screen recording | ✅ Supported | MP4 where the browser can encode it, otherwise WebM. |
+| Serial console with message filters and raw frame sender | ✅ Supported | Log export replaces the desktop app's log-to-file option. |
+| Controller restart and factory reset | ✅ Supported | Behind a confirmation dialog. |
+| Hot-plug handling | 🟡 Partial | Unplugging is detected; reconnecting reuses previously granted devices on the next visit or from setup. |
+| Screensaver inhibition | 🟡 Partial | Uses the Screen Wake Lock API, which keeps the host awake while the tab is visible. |
+| Blocking host system shortcuts | 🟡 Partial | Keyboard Lock in full screen, Chromium only. |
+| Area screenshot | 🔜 Planned | |
+| Script tool (AutoHotkey-style scripts) | 🔜 Planned | |
+| Editing controller USB descriptors (VID, PID, manufacturer, product) | 🔜 Planned | The protocol is documented; it needs careful UX because a bad write can confuse the target. |
+| Changing the CH9329 baud rate / work mode | 🔜 Planned | The viewer detects 9600 and 115200 today. |
+| Keyboard layouts other than US for paste | 🔜 Planned | |
+| Interface translations | 🔜 Planned | English only for now. |
+| AI chat assistant, OCR and web search | 🔜 Eventually | Likely through WebMCP once it leaves origin trial, so an agent in the browser can drive the KVM. |
+| MCP server for external AI tools | ❌ Not supported | A web page cannot host a server. |
+| Firmware updates (capture chip EEPROM, CH32 KeyMod flashing) | ❌ Not supported | Too easy to brick a device from a tab today. Use the official app. |
+| EDID editing / renaming the display | ❌ Not supported | Use the official app. |
+| Driver installation | ❌ Not supported | Browsers cannot install drivers. Windows may need the CH340/CH9329 driver from WCH. |
 
-Make sure to install the dependencies:
+## Hardware reference
+
+| Device | Controller (serial) | Capture chip (HID) |
+| --- | --- | --- |
+| Mini-KVM | CH9329, `1A86:7523`, 9600 or 115200 baud | MS2109, `534D:2109` |
+| KVM-Go | CH32V208, `1A86:FE0C`, 115200 baud | MS2130S, `345F:2132` |
+| Newer revisions | | MS2109S, `345F:2109` |
+
+The serial protocol follows the [CH9329 datasheet](https://github.com/TechxArtisanStudio/Openterface_Mini-KVM_Hardware/blob/main/part/ch9329/ch9329_chip_serial_communication_protocol_zh.pdf); the CH32V208 firmware speaks the same frames plus a USB switch command. Capture chip registers come from the Openterface_QT sources.
+
+## Development
+
+Requires [Bun](https://bun.sh) (npm works too).
 
 ```bash
-# npm
-npm install
-
-# bun
 bun install
+bun run dev        # http://localhost:3000
+bun run test       # protocol unit tests
+bun run typecheck
 ```
 
-## Development Server
+`localhost` counts as a secure origin, so Web Serial and WebHID work in development.
 
-Start the development server on `http://localhost:3000`:
+## Deploying
+
+The app is a client-only SPA (`ssr: false`) with no server routes, so any static host works.
+
+### Cloudflare Workers
+
+`wrangler.jsonc` deploys the generated site as a static-assets-only Worker with SPA fallback. No Worker code runs per request, so there is no Nitro server preset to configure.
 
 ```bash
-# npm
-npm run dev
-
-# bun
-bun run dev
+bun run cf:dev     # nuxt generate + wrangler dev
+bun run cf:deploy  # nuxt generate + wrangler deploy
 ```
 
-## Production
+Security headers live in `public/_headers`.
 
-Build the application for production:
+### Docker
 
 ```bash
-# npm
-npm run build
-
-# bun
-bun run build
+docker build -t openterface-viewer .
+docker run -p 3000:3000 openterface-viewer
 ```
 
-Locally preview production build:
-
-```bash
-# npm
-npm run preview
-
-# bun
-bun run preview
-```
-
-Check out the [deployment documentation](https://nuxt.com/docs/getting-started/deployment) for more information.
+Published images are built by the release workflow to `ghcr.io/kashalls/openterface-viewer`. Remember that browsers only allow device access over HTTPS, so put the container behind a TLS-terminating proxy unless you browse it from `localhost`.
