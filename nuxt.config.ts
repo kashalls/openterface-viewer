@@ -45,6 +45,8 @@ export default defineNuxtConfig({
   },
 
   nitro: {
+    // On Cloudflare Pages the auto-detected preset emits a _worker.js that needs nodejs_compat; the app has no server code.
+    preset: process.env.CF_PAGES ? 'cloudflare-pages-static' : undefined,
     prerender: {
       // "/" and "/index.html" both write index.html; prerendering both races and corrupts the file.
       ignore: ['/index.html'],
@@ -54,7 +56,7 @@ export default defineNuxtConfig({
   runtimeConfig: {
     public: {
       version: process.env.VERSION ?? 'dev',
-      revision: process.env.REVISION ?? process.env.WORKERS_CI_COMMIT_SHA ?? '',
+      revision: process.env.REVISION ?? process.env.CF_PAGES_COMMIT_SHA ?? process.env.WORKERS_CI_COMMIT_SHA ?? '',
     },
   },
 })
