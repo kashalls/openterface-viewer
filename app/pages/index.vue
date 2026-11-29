@@ -136,6 +136,15 @@ const faq = [
         <section aria-labelledby="faq-title" class="max-w-3xl">
           <h2 id="faq-title" class="text-lg font-semibold text-highlighted mb-2">Troubleshooting</h2>
           <UAccordion :items="faq" type="multiple" />
+          <UButton
+            class="mt-3"
+            to="/guides/flash-controller"
+            label="Controller not answering? Reflash it on Windows"
+            icon="i-lucide-cpu"
+            color="neutral"
+            variant="link"
+            trailing-icon="i-lucide-arrow-right"
+          />
         </section>
       </UContainer>
     </UMain>
