@@ -79,6 +79,8 @@ describe('capture device labels', () => {
     expect(media('USB2 Video (345f:2132)')).toBe(true)
     expect(media('USB2 Video')).toBe(true)
     expect(media('USB2 Digital Audio')).toBe(true)
+    expect(media('Digital Audio Interface (USB3 Digital Audio)')).toBe(true)
+    expect(media('Realtek Digital Output (Realtek USB Audio)')).toBe(false)
     expect(media('Integrated Webcam')).toBe(false)
     expect(media('Logitech USB Video Camera')).toBe(false)
   })
