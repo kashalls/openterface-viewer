@@ -137,8 +137,9 @@ const surfaceLabel = computed(() => control.port.value
         :role="control.port.value ? 'application' : 'img'"
         :aria-label="surfaceLabel"
         :class="[
-          'size-full overflow-auto outline-none',
-          zoom === 1 ? 'grid place-items-center' : '',
+          'size-full outline-none',
+          // Fit mode letterboxes with object-contain; a grid cell would size the video from its intrinsic height and overflow.
+          zoom === 1 ? 'overflow-hidden' : 'overflow-auto',
           control.port.value && settings.mouseMode === 'relative' && !mouse.locked.value ? 'cursor-pointer' : '',
           focused && control.port.value ? 'ring-2 ring-inset ring-primary' : '',
         ]"
@@ -153,7 +154,7 @@ const surfaceLabel = computed(() => control.port.value
           autoplay
           playsinline
           :muted="muted"
-          :class="zoom === 1 ? 'max-h-full max-w-full size-full object-contain' : 'max-w-none object-contain'"
+          :class="zoom === 1 ? 'block size-full object-contain' : 'max-w-none object-contain'"
           :style="zoom === 1 ? undefined : { width: `${zoom * 100}%` }"
           aria-hidden="true"
         />
