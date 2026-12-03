@@ -1,0 +1,10 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "openterface",
+  "compatibility_date": "2026-11-28",
+  // The app is a static SPA, so the Worker only serves assets and never runs code per request.
+  "assets": {
+    "directory": ".output/public",
+    "not_found_handling": "single-page-application"
+  }
+}
