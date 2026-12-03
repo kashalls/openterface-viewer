@@ -26,7 +26,7 @@
     "@nuxt/devtools": "^4.2.2",
     "@types/w3c-web-hid": "^1.0.6",
     "@types/w3c-web-serial": "^1.0.8",
-    "typescript": "^6.0.3",
+    "typescript": "^7.0.0",
     "vue-tsc": "^3.3.14",
     "wrangler": "^4.169.0"
   }
